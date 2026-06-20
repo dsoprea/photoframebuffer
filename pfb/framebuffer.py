@@ -1,6 +1,7 @@
 """Framebuffer display support via libpyfb."""
 
-import pathlib
+import datetime
+import os
 
 import numpy
 import PIL.Image
@@ -66,6 +67,16 @@ def _extract_exif_timestamp_model(img: PIL.Image.Image) -> tuple[str | None, str
     return timestamp or None, model or None
 
 
+def _format_mtime_gutter_timestamp(path: str) -> str:
+    """Return the file mtime formatted like EXIF, with an (MTIME) suffix."""
+
+    mtime_seconds = os.path.getmtime(path)
+    mtime_local = datetime.datetime.fromtimestamp(mtime_seconds)
+    formatted = mtime_local.strftime("%Y:%m:%d %H:%M:%S")
+
+    return "{formatted} (MTIME)".format(formatted=formatted)
+
+
 def _measure_text_height(font: PIL.ImageFont.FreeTypeFont | PIL.ImageFont.ImageFont) -> int:
     # Use a representative string so ascenders and descenders set the gutter height.
     probe = PIL.ImageDraw.Draw(PIL.Image.new("RGB", (1, 1)))
@@ -102,7 +113,7 @@ def _draw_slideshow_gutter(
     draw.rectangle([0, gutter_top_y, img.width, img.height], fill=(32, 32, 32))
 
     # Build one line: basename, then optional model, then optional timestamp.
-    segments: list[str] = [pathlib.Path(path).name]
+    segments: list[str] = [os.path.basename(path)]
     if model:
         segments.append(model)
     if timestamp:
@@ -190,6 +201,11 @@ class Framebuffer:
         model_gutter: str | None = None
         if slideshow_gutter:
             ts_gutter, model_gutter = _extract_exif_timestamp_model(img)
+
+            # When EXIF has no capture time, show the file mtime instead.
+            if not ts_gutter:
+                ts_gutter = _format_mtime_gutter_timestamp(path)
+
             font = _load_font()
             gutter_h = _measure_text_height(font) + 2 * _GUTTER_VERTICAL_PADDING
             gutter_h = min(gutter_h, max(1, self.height - 1))

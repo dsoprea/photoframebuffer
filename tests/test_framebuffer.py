@@ -1,5 +1,8 @@
 """Tests for pfb.framebuffer."""
 
+import datetime
+import os
+import tempfile
 import unittest
 import unittest.mock
 
@@ -159,6 +162,25 @@ class TestExtractExifTimestampModel(unittest.TestCase):
         self.assertIsNone(model)
 
 
+class TestFormatMtimeGutterTimestamp(unittest.TestCase):
+    def test_formats_mtime_like_exif_with_suffix(self):
+        with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as handle:
+            image_path = handle.name
+
+        try:
+            expected_seconds = 1705320600.0
+            os.utime(image_path, (expected_seconds, expected_seconds))
+            expected_label = \
+                datetime.datetime.fromtimestamp(expected_seconds).strftime("%Y:%m:%d %H:%M:%S")
+            expected_label = "{expected_label} (MTIME)".format(expected_label=expected_label)
+            self.assertEqual(
+                pfb.framebuffer._format_mtime_gutter_timestamp(image_path),
+                expected_label,
+            )
+        finally:
+            os.remove(image_path)
+
+
 class TestSlideshowGutterLine(unittest.TestCase):
     def test_joins_basename_model_timestamp_in_that_order(self):
         lines: list[str] = []
@@ -179,6 +201,26 @@ class TestSlideshowGutterLine(unittest.TestCase):
                 "RICOH GR III",
             )
         self.assertEqual(lines[-1], "beach.jpg    RICOH GR III    2024:07:04 12:00:00")
+
+    def test_shows_mtime_suffix_when_no_exif_timestamp(self):
+        lines: list[str] = []
+
+        def _capture(_draw, _x, _y, text, _font):
+            lines.append(text)
+
+        img = PIL.Image.new("RGB", (320, 80))
+        with unittest.mock.patch(
+            "pfb.framebuffer._draw_white_outlined_text",
+            side_effect=_capture,
+        ):
+            pfb.framebuffer._draw_slideshow_gutter(
+                img,
+                40,
+                "/photos/vacation/beach.jpg",
+                "2024:07:04 12:00:00 (MTIME)",
+                None,
+            )
+        self.assertEqual(lines[-1], "beach.jpg    2024:07:04 12:00:00 (MTIME)")
 
 
 class TestClear(unittest.TestCase):
@@ -225,6 +267,45 @@ class TestDisplayImage(unittest.TestCase):
             fb.display_image("/fake/image.jpg")
         written = mock_libpyfb_fb.fb.write.call_args[0][0]
         self.assertEqual(len(written), 24)
+
+    def test_slideshow_gutter_uses_mtime_when_exif_timestamp_missing(self):
+        fb, _ = _make_fb(320, 80, 32)
+        lines: list[str] = []
+
+        def _capture(_draw, _x, _y, text, _font):
+            lines.append(text)
+
+        mock_img = unittest.mock.MagicMock(spec=PIL.Image.Image)
+        mock_img.getexif.return_value = {}
+        mock_img.convert.return_value = PIL.Image.new("RGB", (320, 40))
+        mock_img.thumbnail = unittest.mock.MagicMock()
+
+        with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as handle:
+            image_path = handle.name
+
+        try:
+            expected_seconds = 1705320600.0
+            os.utime(image_path, (expected_seconds, expected_seconds))
+            expected_label = \
+                datetime.datetime.fromtimestamp(expected_seconds).strftime("%Y:%m:%d %H:%M:%S")
+            expected_label = "{expected_label} (MTIME)".format(expected_label=expected_label)
+
+            with unittest.mock.patch("PIL.Image.open", return_value=mock_img):
+                with unittest.mock.patch(
+                    "pfb.framebuffer._draw_white_outlined_text",
+                    side_effect=_capture,
+                ):
+                    fb.display_image(image_path, slideshow_gutter=True)
+
+            self.assertEqual(
+                lines[-1],
+                "{basename}    {expected_label}".format(
+                    basename=os.path.basename(image_path),
+                    expected_label=expected_label,
+                ),
+            )
+        finally:
+            os.remove(image_path)
 
 
 if __name__ == "__main__":
