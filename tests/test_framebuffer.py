@@ -123,6 +123,27 @@ class TestEncode16bpp(unittest.TestCase):
         self.assertEqual(len(fb._encode(img)), 24)
 
 
+class TestApplyExifOrientation(unittest.TestCase):
+    def test_rotates_landscape_pixels_to_portrait_for_orientation_6(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            image_path = os.path.join(temporary_directory, "oriented.jpg")
+            source_image = PIL.Image.new("RGB", (40, 20), (255, 0, 0))
+            exif = source_image.getexif()
+            exif[274] = 6
+            source_image.save(image_path, exif=exif)
+
+            loaded_image = PIL.Image.open(image_path)
+            corrected_image = pfb.framebuffer._apply_exif_orientation(loaded_image)
+
+            self.assertEqual(corrected_image.size, (20, 40))
+
+    def test_leaves_normal_orientation_unchanged(self):
+        image = PIL.Image.new("RGB", (40, 20), (0, 255, 0))
+        corrected_image = pfb.framebuffer._apply_exif_orientation(image)
+
+        self.assertEqual(corrected_image.size, (40, 20))
+
+
 class TestExtractExifTimestampModel(unittest.TestCase):
     def _make_img(self, exif_dict: dict) -> PIL.Image.Image:
         # Return a mock image whose getexif() returns the given dict.
@@ -268,6 +289,19 @@ class TestDisplayImage(unittest.TestCase):
         written = mock_libpyfb_fb.fb.write.call_args[0][0]
         self.assertEqual(len(written), 24)
 
+    def test_display_image_applies_exif_orientation(self):
+        fb, _ = _make_fb(2, 2, 32)
+        source_image = PIL.Image.new("RGB", (2, 2))
+
+        with unittest.mock.patch("PIL.Image.open", return_value=source_image):
+            with unittest.mock.patch(
+                "pfb.framebuffer._apply_exif_orientation",
+                return_value=source_image,
+            ) as apply_orientation:
+                fb.display_image("/fake/image.jpg")
+
+        apply_orientation.assert_called_once_with(source_image)
+
     def test_slideshow_gutter_uses_mtime_when_exif_timestamp_missing(self):
         fb, _ = _make_fb(320, 80, 32)
         lines: list[str] = []
@@ -292,10 +326,14 @@ class TestDisplayImage(unittest.TestCase):
 
             with unittest.mock.patch("PIL.Image.open", return_value=mock_img):
                 with unittest.mock.patch(
-                    "pfb.framebuffer._draw_white_outlined_text",
-                    side_effect=_capture,
+                    "pfb.framebuffer._apply_exif_orientation",
+                    side_effect=lambda image: image,
                 ):
-                    fb.display_image(image_path, slideshow_gutter=True)
+                    with unittest.mock.patch(
+                        "pfb.framebuffer._draw_white_outlined_text",
+                        side_effect=_capture,
+                    ):
+                        fb.display_image(image_path, slideshow_gutter=True)
 
             self.assertEqual(
                 lines[-1],

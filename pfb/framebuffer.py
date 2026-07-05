@@ -7,6 +7,7 @@ import numpy
 import PIL.Image
 import PIL.ImageDraw
 import PIL.ImageFont
+import PIL.ImageOps
 
 import pfb.libpyfb
 
@@ -31,6 +32,12 @@ _OVERLAY_FONT_CANDIDATES = [
     "/usr/share/fonts/TTF/DejaVuSans.ttf",
     "/usr/share/fonts/dejavu/DejaVuSans.ttf",
 ]
+
+
+def _apply_exif_orientation(img: PIL.Image.Image) -> PIL.Image.Image:
+    """Rotate or mirror pixel data according to the EXIF Orientation tag."""
+
+    return PIL.ImageOps.exif_transpose(img)
 
 
 def _load_font() -> PIL.ImageFont.FreeTypeFont | PIL.ImageFont.ImageFont:
@@ -194,6 +201,9 @@ class Framebuffer:
 
     def display_image(self, path: str, slideshow_gutter: bool = False) -> None:
         img = PIL.Image.open(path)
+
+        # Apply EXIF orientation before scaling so photos display upright.
+        img = _apply_exif_orientation(img)
 
         # Reserve a footer strip for filename and optional EXIF fields during slideshows.
         gutter_h = 0
