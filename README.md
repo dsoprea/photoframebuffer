@@ -33,9 +33,23 @@ suppressing erroneous text verbosity that might write into the displayed image.
 
 # Features
 
-- Prints a gutter at the bottom of the display with filename, EXIF model, and EXIF timestamp
-- Can take a list of file-paths instead of a single path. The entries can be absolute or relative.
-- Can randomize images
-- Can control the delay between images
-- Press left/right cursor to navigate through images
-- Plays in a loop
+## Commands
+
+- `pfb_show <device> <image>` — display a single image
+- `pfb_slideshow <device> <source> [--filter PATTERN] [--time SECONDS] [--root PATH] [--random]` — slideshow from a directory or a text file with one image path per line
+
+## Image display
+
+- Scales images to fit the framebuffer while preserving aspect ratio, centered on a black background
+- Corrects orientation from the EXIF Orientation tag (1–8) before scaling
+- Prints a footer gutter during slideshows with filename, EXIF camera model, and capture time (or file mtime with an `(MTIME)` suffix when EXIF has no timestamp)
+
+## Slideshow
+
+- `<source>` is either a directory or a text file listing image paths (absolute or relative; use `--root` to resolve relative paths from a file list)
+- Optional `--filter` applies an fnmatch pattern to filenames (e.g. `*.jpg`)
+- Images advance automatically after `--time` seconds (default: 300)
+- Press left/right arrow keys to move to the previous or next image
+- Press Escape to clear the screen and exit
+- The console text cursor is hidden while the slideshow runs and restored on exit
+- Plays in a loop; with `--random`, the list is reshuffled at the start of each loop

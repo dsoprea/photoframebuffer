@@ -143,6 +143,32 @@ class TestApplyExifOrientation(unittest.TestCase):
 
         self.assertEqual(corrected_image.size, (40, 20))
 
+    def test_applies_exif_when_orientation_tag_is_a_string(self):
+        image = PIL.Image.new("RGB", (80, 40), (20, 60, 120))
+        fake_exif = {274: "8"}
+
+        with unittest.mock.patch.object(image, "getexif", return_value=fake_exif):
+            corrected_image = pfb.framebuffer._apply_exif_orientation(image)
+
+        self.assertEqual(corrected_image.size, (40, 80))
+
+    def test_rotates_sample_orientation_8_jpeg_by_negative_ninety_degrees(self):
+        sample_path = os.path.join(
+            os.path.dirname(os.path.dirname(__file__)),
+            "85e172567e404bec90da8876c8027e2e1d3bb751.jpg",
+        )
+        if not os.path.isfile(sample_path):
+            self.skipTest("sample orientation JPEG is not present")
+
+        loaded_image = PIL.Image.open(sample_path)
+        corrected_image = pfb.framebuffer._apply_exif_orientation(loaded_image)
+        manual_rotation = loaded_image.rotate(90, expand=True)
+
+        self.assertEqual(corrected_image.size, (614, 1094))
+        self.assertTrue(
+            numpy.array_equal(numpy.array(corrected_image), numpy.array(manual_rotation)),
+        )
+
 
 class TestExtractExifTimestampModel(unittest.TestCase):
     def _make_img(self, exif_dict: dict) -> PIL.Image.Image:
