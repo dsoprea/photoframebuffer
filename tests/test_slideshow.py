@@ -1,5 +1,6 @@
 """Tests for pfb.entrypoints.slideshow."""
 
+import json
 import pathlib
 import tempfile
 import unittest
@@ -181,6 +182,40 @@ class TestWaitForKey(unittest.TestCase):
                             with self.assertRaises(RuntimeError):
                                 pfb.entrypoints.slideshow._wait_for_key(5.0)
         mock_restore.assert_called_once()
+
+
+class TestLoadFilenameMappings(unittest.TestCase):
+    def test_loads_json_object(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            mappings_filepath = str(pathlib.Path(tmpdir) / "mappings.json")
+            with open(mappings_filepath, "w") as mappings_file:
+                json.dump({"original.jpg": "current.jpg"}, mappings_file)
+            loaded = pfb.entrypoints.slideshow._load_filename_mappings(mappings_filepath)
+            self.assertEqual(loaded, {"current.jpg": "original.jpg"})
+
+
+class TestWriteDereferencedFilename(unittest.TestCase):
+    def test_writes_mapped_original_filename(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_filepath = str(pathlib.Path(tmpdir) / "current.txt")
+            pfb.entrypoints.slideshow._write_dereferenced_filename(
+                output_filepath,
+                "/photos/current.jpg",
+                {"current.jpg": "original.jpg"},
+            )
+            with open(output_filepath) as output_file:
+                self.assertEqual(output_file.read(), "original.jpg\n")
+
+    def test_writes_empty_string_when_unmapped(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_filepath = str(pathlib.Path(tmpdir) / "current.txt")
+            pfb.entrypoints.slideshow._write_dereferenced_filename(
+                output_filepath,
+                "/photos/unknown.jpg",
+                {"current.jpg": "original.jpg"},
+            )
+            with open(output_filepath) as output_file:
+                self.assertEqual(output_file.read(), "\n")
 
 
 class TestSlideshowMain(unittest.TestCase):
@@ -406,6 +441,84 @@ class TestSlideshowMain(unittest.TestCase):
             calls = mock_vis.call_args_list
             self.assertEqual(calls[0], unittest.mock.call(9, visible=False))
             self.assertEqual(calls[-1], unittest.mock.call(9, visible=True))
+
+    def test_write_current_requires_mappings_filepath(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            (pathlib.Path(tmpdir) / "a.jpg").touch()
+            output_filepath = str(pathlib.Path(tmpdir) / "current.txt")
+            argv = [
+                "pfb_slideshow",
+                "/dev/fb0",
+                tmpdir,
+                "--write-current-to-filepath",
+                output_filepath,
+            ]
+            with unittest.mock.patch("sys.argv", argv):
+                with self.assertRaises(SystemExit) as context:
+                    pfb.entrypoints.slideshow.main()
+            self.assertNotEqual(context.exception.code, 0)
+
+    def test_write_current_to_filepath_writes_mapped_name(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            (pathlib.Path(tmpdir) / "current.jpg").touch()
+            mappings_filepath = str(pathlib.Path(tmpdir) / "mappings.json")
+            output_filepath = str(pathlib.Path(tmpdir) / "current.txt")
+            with open(mappings_filepath, "w") as mappings_file:
+                json.dump({"vacation.jpg": "current.jpg"}, mappings_file)
+            self._run(
+                tmpdir,
+                extra_args=[
+                    "--mappings-filepath",
+                    mappings_filepath,
+                    "--write-current-to-filepath",
+                    output_filepath,
+                ],
+                max_displays=1,
+            )
+            with open(output_filepath) as output_file:
+                self.assertEqual(output_file.read(), "vacation.jpg\n")
+
+    def test_write_current_to_filepath_writes_empty_when_unmapped(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            (pathlib.Path(tmpdir) / "other.jpg").touch()
+            mappings_filepath = str(pathlib.Path(tmpdir) / "mappings.json")
+            output_filepath = str(pathlib.Path(tmpdir) / "current.txt")
+            with open(mappings_filepath, "w") as mappings_file:
+                json.dump({"vacation.jpg": "current.jpg"}, mappings_file)
+            self._run(
+                tmpdir,
+                extra_args=[
+                    "--mappings-filepath",
+                    mappings_filepath,
+                    "--write-current-to-filepath",
+                    output_filepath,
+                ],
+                max_displays=1,
+            )
+            with open(output_filepath) as output_file:
+                self.assertEqual(output_file.read(), "\n")
+
+    def test_write_current_not_updated_when_display_skipped(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            (pathlib.Path(tmpdir) / "a.jpg").touch()
+            (pathlib.Path(tmpdir) / "b.jpg").touch()
+            mappings_filepath = str(pathlib.Path(tmpdir) / "mappings.json")
+            output_filepath = str(pathlib.Path(tmpdir) / "current.txt")
+            with open(mappings_filepath, "w") as mappings_file:
+                json.dump({"first.jpg": "a.jpg", "second.jpg": "b.jpg"}, mappings_file)
+            self._run(
+                tmpdir,
+                extra_args=[
+                    "--mappings-filepath",
+                    mappings_filepath,
+                    "--write-current-to-filepath",
+                    output_filepath,
+                ],
+                display_side_effects=[OSError("unreadable"), None],
+                max_displays=2,
+            )
+            with open(output_filepath) as output_file:
+                self.assertEqual(output_file.read(), "second.jpg\n")
 
 
 if __name__ == "__main__":

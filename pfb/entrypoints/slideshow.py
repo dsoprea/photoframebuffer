@@ -2,6 +2,7 @@
 
 import argparse
 import fnmatch
+import json
 import os
 import pathlib
 import random
@@ -104,6 +105,42 @@ def _read_key(timeout: float) -> str | None:
     return None
 
 
+def _load_filename_mappings(mappings_filepath: str) -> dict:
+    """Load a JSON object mapping original filenames to current filenames.
+
+    Returns an inverted map keyed by current filename for basename lookup.
+    """
+
+    with open(mappings_filepath) as mappings_file:
+        loaded_mappings = json.load(mappings_file)
+
+    # Invert original-to-current entries so callers can look up by current basename.
+    inverted_mappings = {}
+    for original_filename in loaded_mappings.keys():
+        current_filename = loaded_mappings[original_filename]
+        inverted_mappings[current_filename] = original_filename
+
+    return inverted_mappings
+
+
+def _write_dereferenced_filename(
+    write_current_to_filepath: str,
+    image_filepath: str,
+    filename_mappings: dict,
+) -> None:
+    """Write the mapped original filename for the image basename, or an empty string if unmapped."""
+
+    current_filename = os.path.basename(image_filepath)
+
+    if current_filename in filename_mappings:
+        dereferenced_filename = filename_mappings[current_filename]
+    else:
+        dereferenced_filename = ""
+
+    with open(write_current_to_filepath, "w") as output_file:
+        output_file.write(dereferenced_filename + "\n")
+
+
 def _wait_for_key(timeout: float) -> str | None:
     """Wait up to timeout seconds for a navigation key.
 
@@ -158,14 +195,31 @@ def main() -> None:
         action="store_true",
         help="Display images in random order",
     )
+    parser.add_argument(
+        "--mappings-filepath",
+        metavar="FILEPATH",
+        help="JSON file mapping original filenames to current filenames",
+    )
+    parser.add_argument(
+        "--write-current-to-filepath",
+        metavar="FILEPATH",
+        help="Write the dereferenced original filename of the current image (requires --mappings-filepath)",
+    )
 
     args = parser.parse_args()
+
+    if args.write_current_to_filepath is not None and args.mappings_filepath is None:
+        parser.error("--write-current-to-filepath requires --mappings-filepath")
 
     # Resolve the list of files to display, applying filter and root as needed.
     files = _collect_files(args.source, args.filter_pattern, args.root)
     if not files:
         print("pfb_slideshow: no files found", file=sys.stderr)
         sys.exit(1)
+
+    filename_mappings = None
+    if args.mappings_filepath is not None:
+        filename_mappings = _load_filename_mappings(args.mappings_filepath)
 
     cursor_tty_fd = _choose_cursor_tty_fd()
 
@@ -198,6 +252,12 @@ def main() -> None:
                 print(f"pfb_slideshow: skipping {path}: {exc}", file=sys.stderr)
                 index += 1
                 continue
+
+            if args.write_current_to_filepath is not None:
+                _write_dereferenced_filename(
+                    args.write_current_to_filepath,
+                    path,
+                    filename_mappings)
 
             # Wait for a navigation key or the display timeout.
             key = _wait_for_key(args.time)

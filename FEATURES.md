@@ -5,7 +5,7 @@
 | Command | Description |
 |---|---|
 | `pfb_show <device> <image>` | Display a single image |
-| `pfb_slideshow <device> <source> [--filter PATTERN] [--time SECONDS] [--root PATH] [--random]` | Slideshow from a directory or file list |
+| `pfb_slideshow <device> <source> [--filter PATTERN] [--time SECONDS] [--root PATH] [--random] [--mappings-filepath FILEPATH] [--write-current-to-filepath FILEPATH]` | Slideshow from a directory or file list |
 
 ## Image display
 
@@ -20,3 +20,4 @@
 - Escape clears the screen and exits.
 - The console cursor is hidden while the slideshow runs and restored on exit.
 - The list loops indefinitely; with `--random`, the list is reshuffled at each loop.
+- `--mappings-filepath` supplies a JSON map from original filename to current filename (lookup uses only the displayed image basename). With `--write-current-to-filepath`, each successfully displayed image updates that file with the mapped original name (empty when unmapped). `--write-current-to-filepath` requires `--mappings-filepath`.
