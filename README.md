@@ -53,3 +53,7 @@ suppressing erroneous text verbosity that might write into the displayed image.
 - Press Escape to clear the screen and exit
 - The console text cursor is hidden while the slideshow runs and restored on exit
 - Plays in a loop; with `--random`, the list is reshuffled at the start of each loop
+
+## Automatically Starting At Boot
+
+The easiest way of configuring the project to automatically run at system start is to set TTY1 to autologin and call the photoframe from the shell startup script (e.g. .bashrc). The method to do this will depend on your distribution.
