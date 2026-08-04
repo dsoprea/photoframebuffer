@@ -1,6 +1,11 @@
 /photoframebuffer.egg-info/
-/dist
+/dist/
+/bin/
+/build/
+/lib/
 
-__pycache__
+__pycache__/
 
 /.python-version
+/CACHEDIR.TAG
+
