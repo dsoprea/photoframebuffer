@@ -3,6 +3,7 @@
 /bin/
 /build/
 /lib/
+/.cursor/
 
 __pycache__/
 

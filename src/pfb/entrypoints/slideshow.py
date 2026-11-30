@@ -12,7 +12,9 @@ import termios
 import time
 import tty
 
-import pfb.framebuffer
+import framebuffer.adapter
+import framebuffer.fb
+import lfb.helper
 
 # Escape sequences produced by the left and right arrow keys (ANSI VT100).
 _KEY_LEFT = b"\x1b[D"
@@ -233,7 +235,9 @@ def main() -> None:
             random.shuffle(files)
 
         # Open the framebuffer device once for the duration of the slideshow.
-        fb = pfb.framebuffer.Framebuffer(args.device)
+        backend = \
+            framebuffer.adapter.LibpyfbFramebufferBackend(args.device)
+        fb = framebuffer.fb.Framebuffer(backend)
 
         # Iterate by index so left/right keys can move backwards and forwards.
         index = 0
@@ -247,7 +251,7 @@ def main() -> None:
             path = files[index]
             print(f"displaying: {path}")
             try:
-                fb.display_image(path, slideshow_gutter=True)
+                lfb.helper.display_image(fb, path, slideshow_gutter=True)
             except Exception as exc:
                 print(f"pfb_slideshow: skipping {path}: {exc}", file=sys.stderr)
                 index += 1

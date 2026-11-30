@@ -31,6 +31,16 @@ suppressing erroneous text verbosity that might write into the displayed image.
 ![Screenshot](asset/example1.jpg)
 
 
+# Install
+
+Install the shared framebuffer library and this project:
+
+```
+./script/install.sh
+```
+
+Framebuffer pixel encoding: `vendor/framebuffer` (`framebuffer` in `src/framebuffer/`, distribution `linux-framebuffer`). Image load and display: `vendor/image` (`lfb` in `src/lfb/`). Raspberry Pi `/dev/fb*`: `vendor/framebuffer` (`framebuffer.adapter`, vendored `framebuffer.external.raspberry_pi.libpyfb`).
+
 # Features
 
 ## Commands

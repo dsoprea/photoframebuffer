@@ -2,24 +2,14 @@
 
 Python package for displaying images on a Linux framebuffer device.
 
-## Package
+## Packages
 
-Principal package: `pfb`
-
-## Structure
-
-```
-pfb/
-  libpyfb.py          # vendored libpyfb (raspiduino/libpyfb)
-  framebuffer.py      # Framebuffer class; slideshow footer gutter
-  entrypoints/        # one module per console script
-    show.py           # pfb_show
-    slideshow.py      # pfb_slideshow
-tests/
-  test_framebuffer.py
-  test_show.py
-  test_slideshow.py
-```
+| Package | Path | Role |
+|---|---|---|
+| `linux-framebuffer` | `vendor/framebuffer/` | `framebuffer` package (`src/framebuffer/`, module `framebuffer.fb`) |
+| `loadframebuffer` | `vendor/image/` | `lfb.image`, `lfb.gutter`, `lfb.helper` (`src/lfb/`) |
+| `photoframebuffer` | `src/pfb/` | Console slideshow and show scripts (`pfb/entrypoints/`) |
+| Raspberry Pi backend | `vendor/framebuffer/` | `framebuffer.external.raspberry_pi.libpyfb`, `framebuffer.adapter.LibpyfbFramebufferBackend` |
 
 ## Script Argument Style
 
@@ -65,24 +55,37 @@ The slideshow loops indefinitely. When the list is exhausted it restarts from th
 
 ## Conventions
 
-- All console script entry points live in `pfb/entrypoints/`
-- Framebuffer writes go through `pfb.framebuffer.Framebuffer`, which uses libpyfb internally
-- libpyfb lives at `pfb/libpyfb.py` and is imported as `import pfb.libpyfb`
+- All console script entry points live in `src/pfb/entrypoints/`
+- Construct `framebuffer.adapter.LibpyfbFramebufferBackend(device)` and pass it to `framebuffer.fb.Framebuffer`; show images with `lfb.helper.display_image`
 - Every logical block of code must have a comment
 
 ## Tests
 
-Run with:
-
 ```
-python -m unittest discover -v tests/
+./script/test.sh
 ```
 
-Tests mock `pfb.libpyfb.Framebuffer` to avoid requiring real hardware.
+Or:
+
+```
+cd vendor/framebuffer && python -m unittest discover -v tests/
+cd ../image && python -m unittest discover -v tests/
+cd ../.. && python -m unittest discover -v tests/
+```
+
+Framebuffer encoding tests: `vendor/framebuffer/tests/`. Image/gutter/helper tests: `vendor/image/tests/`. CLI tests: `tests/`.
 
 ## Install
 
 ```
+./script/install.sh
+```
+
+Or install the vendor library first, then the app:
+
+```
+pip install -e vendor/framebuffer
+pip install -e vendor/image
 pip install -e .
 ```
 
@@ -90,10 +93,15 @@ pip install -e .
 
 ```toml
 [tool.setuptools]
+package-dir = {"" = "src"}
 packages = ["pfb", "pfb.entrypoints"]
 ```
+
+`photoframebuffer` depends on `linux-framebuffer` and `loadframebuffer` via editable paths under `vendor/`.
 
 ## Dependencies
 
 - Pillow
 - numpy
+- linux-framebuffer (`vendor/framebuffer`)
+- loadframebuffer (`vendor/image`)

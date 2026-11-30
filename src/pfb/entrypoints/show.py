@@ -2,7 +2,9 @@
 
 import argparse
 
-import pfb.framebuffer
+import framebuffer.adapter
+import framebuffer.fb
+import lfb.helper
 
 
 def main() -> None:
@@ -17,4 +19,7 @@ def main() -> None:
     args = parser.parse_args()
 
     # Open the framebuffer and display the image.
-    pfb.framebuffer.Framebuffer(args.device).display_image(args.image)
+    backend = \
+        framebuffer.adapter.LibpyfbFramebufferBackend(args.device)
+    fb = framebuffer.fb.Framebuffer(backend)
+    lfb.helper.display_image(fb, args.image)

@@ -11,12 +11,15 @@ requires-python = ">=3.9"
 dependencies = [
     "Pillow>=10.0",
     "numpy>=1.24",
+    "linux-framebuffer @ file:vendor/framebuffer",
+    "loadframebuffer @ file:vendor/image",
 ]
 
 [project.urls]
 Homepage = "https://github.com/dsoprea/photoframebuffer"
 
 [tool.setuptools]
+package-dir = {"" = "src"}
 packages = ["pfb", "pfb.entrypoints"]
 
 [project.scripts]

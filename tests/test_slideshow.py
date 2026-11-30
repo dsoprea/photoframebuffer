@@ -237,8 +237,9 @@ class TestSlideshowMain(unittest.TestCase):
             max_displays = sum(1 for p in pathlib.Path(tmpdir).iterdir() if p.is_file())
 
         mock_fb = unittest.mock.MagicMock()
+        display_image_mock = unittest.mock.MagicMock()
         if display_side_effects is not None:
-            mock_fb.display_image.side_effect = display_side_effects
+            display_image_mock.side_effect = display_side_effects
 
         key_list = list(keys)
 
@@ -247,7 +248,7 @@ class TestSlideshowMain(unittest.TestCase):
 
         def _key_side_effect(timeout):
             # Stop once max_displays images have been shown.
-            n = mock_fb.display_image.call_count
+            n = display_image_mock.call_count
             if n >= max_displays:
                 raise _Stop()
             # Return the pre-canned key for this display index, or None on timeout.
@@ -255,14 +256,24 @@ class TestSlideshowMain(unittest.TestCase):
 
         argv = ["pfb_slideshow", "/dev/fb0", tmpdir, "--time", "0"] + list(extra_args)
         with unittest.mock.patch("sys.argv", argv):
-            with unittest.mock.patch("pfb.framebuffer.Framebuffer", return_value=mock_fb):
-                with unittest.mock.patch(
-                    "pfb.entrypoints.slideshow._wait_for_key", side_effect=_key_side_effect
-                ):
-                    try:
-                        pfb.entrypoints.slideshow.main()
-                    except _Stop:
-                        pass
+            with unittest.mock.patch(
+                    "framebuffer.adapter.LibpyfbFramebufferBackend",
+            ):
+                with unittest.mock.patch("framebuffer.fb.Framebuffer", return_value=mock_fb):
+                    with unittest.mock.patch(
+                            "lfb.helper.display_image",
+                            display_image_mock,
+                    ):
+                        with unittest.mock.patch(
+                                "pfb.entrypoints.slideshow._wait_for_key",
+                                side_effect=_key_side_effect,
+                        ):
+                            try:
+                                pfb.entrypoints.slideshow.main()
+                            except _Stop:
+                                pass
+        mock_fb.display_image = display_image_mock
+
         return mock_fb
 
     def test_exits_when_no_files_found(self):
@@ -288,21 +299,37 @@ class TestSlideshowMain(unittest.TestCase):
             class _Stop(Exception):
                 pass
 
+            display_image_mock = unittest.mock.MagicMock()
+
             def _key_side_effect(timeout):
-                if mock_fb.display_image.call_count >= 1:
+                if display_image_mock.call_count >= 1:
                     raise _Stop()
                 return None
 
             with unittest.mock.patch("sys.argv", ["pfb_slideshow", "/dev/fb1", tmpdir, "--time", "0"]):
-                with unittest.mock.patch("pfb.framebuffer.Framebuffer", return_value=mock_fb) as mock_cls:
+                with unittest.mock.patch(
+                        "framebuffer.adapter.LibpyfbFramebufferBackend",
+                ) as mock_backend_cls:
+                    mock_backend = unittest.mock.MagicMock()
+                    mock_backend_cls.return_value = mock_backend
                     with unittest.mock.patch(
-                        "pfb.entrypoints.slideshow._wait_for_key", side_effect=_key_side_effect
-                    ):
-                        try:
-                            pfb.entrypoints.slideshow.main()
-                        except _Stop:
-                            pass
-            mock_cls.assert_called_once_with("/dev/fb1")
+                            "framebuffer.fb.Framebuffer",
+                            return_value=mock_fb,
+                    ) as mock_cls:
+                        with unittest.mock.patch(
+                                "lfb.helper.display_image",
+                                display_image_mock,
+                        ):
+                            with unittest.mock.patch(
+                                    "pfb.entrypoints.slideshow._wait_for_key",
+                                    side_effect=_key_side_effect,
+                            ):
+                                try:
+                                    pfb.entrypoints.slideshow.main()
+                                except _Stop:
+                                    pass
+            mock_backend_cls.assert_called_once_with("/dev/fb1")
+            mock_cls.assert_called_once_with(mock_backend)
 
     def test_right_key_advances_to_next_image(self):
         # A 'right' key press must advance to the next image immediately.
@@ -310,7 +337,7 @@ class TestSlideshowMain(unittest.TestCase):
             (pathlib.Path(tmpdir) / "a.jpg").touch()
             (pathlib.Path(tmpdir) / "b.jpg").touch()
             mock_fb = self._run(tmpdir, keys=["right"])
-            displayed = [c.args[0] for c in mock_fb.display_image.call_args_list]
+            displayed = [c.args[1] for c in mock_fb.display_image.call_args_list]
             self.assertTrue(displayed[0].endswith("a.jpg"))
             self.assertTrue(displayed[1].endswith("b.jpg"))
 
@@ -321,7 +348,7 @@ class TestSlideshowMain(unittest.TestCase):
             (pathlib.Path(tmpdir) / "b.jpg").touch()
             # timeout → b, left → back to a, then stop
             mock_fb = self._run(tmpdir, keys=[None, "left"], max_displays=3)
-            displayed = [c.args[0] for c in mock_fb.display_image.call_args_list]
+            displayed = [c.args[1] for c in mock_fb.display_image.call_args_list]
             self.assertTrue(displayed[0].endswith("a.jpg"))
             self.assertTrue(displayed[1].endswith("b.jpg"))
             self.assertTrue(displayed[2].endswith("a.jpg"))
@@ -332,7 +359,7 @@ class TestSlideshowMain(unittest.TestCase):
             (pathlib.Path(tmpdir) / "a.jpg").touch()
             (pathlib.Path(tmpdir) / "b.jpg").touch()
             mock_fb = self._run(tmpdir, keys=["left", "left"], max_displays=3)
-            displayed = [c.args[0] for c in mock_fb.display_image.call_args_list]
+            displayed = [c.args[1] for c in mock_fb.display_image.call_args_list]
             # First three displays are all a.jpg (left keeps index at 0).
             self.assertTrue(all(p.endswith("a.jpg") for p in displayed[:3]))
 
@@ -342,7 +369,7 @@ class TestSlideshowMain(unittest.TestCase):
             (pathlib.Path(tmpdir) / "a.jpg").touch()
             (pathlib.Path(tmpdir) / "b.jpg").touch()
             mock_fb = self._run(tmpdir, max_displays=3)
-            displayed = [c.args[0] for c in mock_fb.display_image.call_args_list]
+            displayed = [c.args[1] for c in mock_fb.display_image.call_args_list]
             # Third display must be the first file again.
             self.assertEqual(displayed[0], displayed[2])
 
@@ -387,6 +414,7 @@ class TestSlideshowMain(unittest.TestCase):
             (pathlib.Path(tmpdir) / "a.jpg").touch()
             mock_fb = self._run(tmpdir)
             mock_fb.display_image.assert_called_once_with(
+                mock_fb,
                 unittest.mock.ANY,
                 slideshow_gutter=True,
             )
@@ -408,15 +436,24 @@ class TestSlideshowMain(unittest.TestCase):
             (pathlib.Path(tmpdir) / "a.jpg").touch()
             (pathlib.Path(tmpdir) / "b.jpg").touch()
             mock_fb = unittest.mock.MagicMock()
+            display_image_mock = unittest.mock.MagicMock()
             with unittest.mock.patch("sys.argv", ["pfb_slideshow", "/dev/fb0", tmpdir, "--time", "0"]):
-                with unittest.mock.patch("pfb.framebuffer.Framebuffer", return_value=mock_fb):
-                    with unittest.mock.patch(
-                        "pfb.entrypoints.slideshow._wait_for_key", return_value="quit"
-                    ):
-                        with self.assertRaises(SystemExit) as ctx:
-                            pfb.entrypoints.slideshow.main()
+                with unittest.mock.patch(
+                        "framebuffer.adapter.LibpyfbFramebufferBackend",
+                ):
+                    with unittest.mock.patch("framebuffer.fb.Framebuffer", return_value=mock_fb):
+                        with unittest.mock.patch(
+                                "lfb.helper.display_image",
+                                display_image_mock,
+                        ):
+                            with unittest.mock.patch(
+                                    "pfb.entrypoints.slideshow._wait_for_key",
+                                    return_value="quit",
+                            ):
+                                with self.assertRaises(SystemExit) as ctx:
+                                    pfb.entrypoints.slideshow.main()
             self.assertEqual(ctx.exception.code, 0)
-            mock_fb.display_image.assert_called_once()
+            display_image_mock.assert_called_once()
             mock_fb.clear.assert_called_once()
 
     def test_quit_restores_cursor_visibility(self):
@@ -425,18 +462,24 @@ class TestSlideshowMain(unittest.TestCase):
             (pathlib.Path(tmpdir) / "b.jpg").touch()
             mock_fb = unittest.mock.MagicMock()
             with unittest.mock.patch("sys.argv", ["pfb_slideshow", "/dev/fb0", tmpdir, "--time", "0"]):
-                with unittest.mock.patch("pfb.framebuffer.Framebuffer", return_value=mock_fb):
-                    with unittest.mock.patch(
-                        "pfb.entrypoints.slideshow._wait_for_key", return_value="quit"
-                    ):
-                        with unittest.mock.patch(
-                            "pfb.entrypoints.slideshow._choose_cursor_tty_fd", return_value=9
-                        ):
+                with unittest.mock.patch(
+                        "framebuffer.adapter.LibpyfbFramebufferBackend",
+                ):
+                    with unittest.mock.patch("framebuffer.fb.Framebuffer", return_value=mock_fb):
+                        with unittest.mock.patch("lfb.helper.display_image"):
                             with unittest.mock.patch(
-                                "pfb.entrypoints.slideshow._tty_cursor_set_visible"
-                            ) as mock_vis:
-                                with self.assertRaises(SystemExit) as ctx:
-                                    pfb.entrypoints.slideshow.main()
+                                    "pfb.entrypoints.slideshow._wait_for_key",
+                                    return_value="quit",
+                            ):
+                                with unittest.mock.patch(
+                                        "pfb.entrypoints.slideshow._choose_cursor_tty_fd",
+                                        return_value=9,
+                                ):
+                                    with unittest.mock.patch(
+                                            "pfb.entrypoints.slideshow._tty_cursor_set_visible",
+                                    ) as mock_vis:
+                                        with self.assertRaises(SystemExit) as ctx:
+                                            pfb.entrypoints.slideshow.main()
             self.assertEqual(ctx.exception.code, 0)
             calls = mock_vis.call_args_list
             self.assertEqual(calls[0], unittest.mock.call(9, visible=False))
