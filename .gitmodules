@@ -1,0 +1,6 @@
+[submodule "vendor/image"]
+	path = vendor/image
+	url = git@github.com:dsoprea/framebuffer_image.git
+[submodule "vendor/framebuffer"]
+	path = vendor/framebuffer
+	url = git@github.com:dsoprea/framebuffer.git
