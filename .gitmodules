@@ -1,6 +1,6 @@
 [submodule "vendor/fbkit"]
 	path = vendor/fbkit
-	url = git@github.com:dsoprea/framebuffer_image.git
+	url = git@github.com:dsoprea/fbkit.git
 [submodule "vendor/framebuffer"]
 	path = vendor/framebuffer
 	url = git@github.com:dsoprea/framebuffer.git
