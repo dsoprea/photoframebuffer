@@ -11,7 +11,7 @@ class TestShowMain(unittest.TestCase):
         mock_fb = unittest.mock.MagicMock()
         with unittest.mock.patch("sys.argv", ["pfb_show", "/dev/fb0", "/img.jpg"]):
             with unittest.mock.patch(
-                    "framebuffer.adapter.LibpyfbFramebufferBackend",
+                    "framebuffer.linux_backend.LinuxFramebufferBackend",
             ) as mock_backend_cls:
                 mock_backend = unittest.mock.MagicMock()
                 mock_backend_cls.return_value = mock_backend
@@ -28,7 +28,7 @@ class TestShowMain(unittest.TestCase):
         mock_fb = unittest.mock.MagicMock()
         with unittest.mock.patch("sys.argv", ["pfb_show", "/dev/fb0", "/path/to/image.jpg"]):
             with unittest.mock.patch(
-                    "framebuffer.adapter.LibpyfbFramebufferBackend",
+                    "framebuffer.linux_backend.LinuxFramebufferBackend",
             ):
                 with unittest.mock.patch("framebuffer.fb.Framebuffer", return_value=mock_fb):
                     with unittest.mock.patch("fbk.image.helper.display_image") as display_image_mock:

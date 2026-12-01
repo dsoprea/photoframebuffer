@@ -12,8 +12,8 @@ import termios
 import time
 import tty
 
-import framebuffer.adapter
 import framebuffer.fb
+import framebuffer.linux_backend
 import fbk.image.helper
 
 # Escape sequences produced by the left and right arrow keys (ANSI VT100).
@@ -236,7 +236,7 @@ def main() -> None:
 
         # Open the framebuffer device once for the duration of the slideshow.
         backend = \
-            framebuffer.adapter.LibpyfbFramebufferBackend(args.device)
+            framebuffer.linux_backend.LinuxFramebufferBackend(args.device)
         fb = framebuffer.fb.Framebuffer(backend)
 
         # Iterate by index so left/right keys can move backwards and forwards.

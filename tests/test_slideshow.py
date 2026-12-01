@@ -257,7 +257,7 @@ class TestSlideshowMain(unittest.TestCase):
         argv = ["pfb_slideshow", "/dev/fb0", tmpdir, "--time", "0"] + list(extra_args)
         with unittest.mock.patch("sys.argv", argv):
             with unittest.mock.patch(
-                    "framebuffer.adapter.LibpyfbFramebufferBackend",
+                    "framebuffer.linux_backend.LinuxFramebufferBackend",
             ):
                 with unittest.mock.patch("framebuffer.fb.Framebuffer", return_value=mock_fb):
                     with unittest.mock.patch(
@@ -308,7 +308,7 @@ class TestSlideshowMain(unittest.TestCase):
 
             with unittest.mock.patch("sys.argv", ["pfb_slideshow", "/dev/fb1", tmpdir, "--time", "0"]):
                 with unittest.mock.patch(
-                        "framebuffer.adapter.LibpyfbFramebufferBackend",
+                        "framebuffer.linux_backend.LinuxFramebufferBackend",
                 ) as mock_backend_cls:
                     mock_backend = unittest.mock.MagicMock()
                     mock_backend_cls.return_value = mock_backend
@@ -439,7 +439,7 @@ class TestSlideshowMain(unittest.TestCase):
             display_image_mock = unittest.mock.MagicMock()
             with unittest.mock.patch("sys.argv", ["pfb_slideshow", "/dev/fb0", tmpdir, "--time", "0"]):
                 with unittest.mock.patch(
-                        "framebuffer.adapter.LibpyfbFramebufferBackend",
+                        "framebuffer.linux_backend.LinuxFramebufferBackend",
                 ):
                     with unittest.mock.patch("framebuffer.fb.Framebuffer", return_value=mock_fb):
                         with unittest.mock.patch(
@@ -463,7 +463,7 @@ class TestSlideshowMain(unittest.TestCase):
             mock_fb = unittest.mock.MagicMock()
             with unittest.mock.patch("sys.argv", ["pfb_slideshow", "/dev/fb0", tmpdir, "--time", "0"]):
                 with unittest.mock.patch(
-                        "framebuffer.adapter.LibpyfbFramebufferBackend",
+                        "framebuffer.linux_backend.LinuxFramebufferBackend",
                 ):
                     with unittest.mock.patch("framebuffer.fb.Framebuffer", return_value=mock_fb):
                         with unittest.mock.patch("fbk.image.helper.display_image"):

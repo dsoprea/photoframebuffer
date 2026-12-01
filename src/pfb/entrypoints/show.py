@@ -2,8 +2,8 @@
 
 import argparse
 
-import framebuffer.adapter
 import framebuffer.fb
+import framebuffer.linux_backend
 import fbk.image.helper
 
 
@@ -20,6 +20,6 @@ def main() -> None:
 
     # Open the framebuffer and display the image.
     backend = \
-        framebuffer.adapter.LibpyfbFramebufferBackend(args.device)
+        framebuffer.linux_backend.LinuxFramebufferBackend(args.device)
     fb = framebuffer.fb.Framebuffer(backend)
     fbk.image.helper.display_image(fb, args.image)
