@@ -4,7 +4,7 @@ import argparse
 
 import framebuffer.adapter
 import framebuffer.fb
-import lfb.image.helper
+import fbk.image.helper
 
 
 def main() -> None:
@@ -22,4 +22,4 @@ def main() -> None:
     backend = \
         framebuffer.adapter.LibpyfbFramebufferBackend(args.device)
     fb = framebuffer.fb.Framebuffer(backend)
-    lfb.image.helper.display_image(fb, args.image)
+    fbk.image.helper.display_image(fb, args.image)

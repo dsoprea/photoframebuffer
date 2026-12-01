@@ -19,7 +19,7 @@ class TestShowMain(unittest.TestCase):
                         "framebuffer.fb.Framebuffer",
                         return_value=mock_fb,
                 ) as mock_cls:
-                    with unittest.mock.patch("lfb.image.helper.display_image"):
+                    with unittest.mock.patch("fbk.image.helper.display_image"):
                         pfb.entrypoints.show.main()
         mock_backend_cls.assert_called_once_with("/dev/fb0")
         mock_cls.assert_called_once_with(mock_backend)
@@ -31,7 +31,7 @@ class TestShowMain(unittest.TestCase):
                     "framebuffer.adapter.LibpyfbFramebufferBackend",
             ):
                 with unittest.mock.patch("framebuffer.fb.Framebuffer", return_value=mock_fb):
-                    with unittest.mock.patch("lfb.image.helper.display_image") as display_image_mock:
+                    with unittest.mock.patch("fbk.image.helper.display_image") as display_image_mock:
                         pfb.entrypoints.show.main()
         display_image_mock.assert_called_once_with(mock_fb, "/path/to/image.jpg")
 

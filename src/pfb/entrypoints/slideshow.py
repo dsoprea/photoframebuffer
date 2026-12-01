@@ -14,7 +14,7 @@ import tty
 
 import framebuffer.adapter
 import framebuffer.fb
-import lfb.image.helper
+import fbk.image.helper
 
 # Escape sequences produced by the left and right arrow keys (ANSI VT100).
 _KEY_LEFT = b"\x1b[D"
@@ -251,7 +251,7 @@ def main() -> None:
             path = files[index]
             print(f"displaying: {path}")
             try:
-                lfb.image.helper.display_image(fb, path, slideshow_gutter=True)
+                fbk.image.helper.display_image(fb, path, slideshow_gutter=True)
             except Exception as exc:
                 print(f"pfb_slideshow: skipping {path}: {exc}", file=sys.stderr)
                 index += 1
