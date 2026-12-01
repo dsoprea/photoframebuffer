@@ -261,7 +261,7 @@ class TestSlideshowMain(unittest.TestCase):
             ):
                 with unittest.mock.patch("framebuffer.fb.Framebuffer", return_value=mock_fb):
                     with unittest.mock.patch(
-                            "lfb.helper.display_image",
+                            "lfb.image.helper.display_image",
                             display_image_mock,
                     ):
                         with unittest.mock.patch(
@@ -317,7 +317,7 @@ class TestSlideshowMain(unittest.TestCase):
                             return_value=mock_fb,
                     ) as mock_cls:
                         with unittest.mock.patch(
-                                "lfb.helper.display_image",
+                                "lfb.image.helper.display_image",
                                 display_image_mock,
                         ):
                             with unittest.mock.patch(
@@ -443,7 +443,7 @@ class TestSlideshowMain(unittest.TestCase):
                 ):
                     with unittest.mock.patch("framebuffer.fb.Framebuffer", return_value=mock_fb):
                         with unittest.mock.patch(
-                                "lfb.helper.display_image",
+                                "lfb.image.helper.display_image",
                                 display_image_mock,
                         ):
                             with unittest.mock.patch(
@@ -466,7 +466,7 @@ class TestSlideshowMain(unittest.TestCase):
                         "framebuffer.adapter.LibpyfbFramebufferBackend",
                 ):
                     with unittest.mock.patch("framebuffer.fb.Framebuffer", return_value=mock_fb):
-                        with unittest.mock.patch("lfb.helper.display_image"):
+                        with unittest.mock.patch("lfb.image.helper.display_image"):
                             with unittest.mock.patch(
                                     "pfb.entrypoints.slideshow._wait_for_key",
                                     return_value="quit",
