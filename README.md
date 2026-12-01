@@ -39,7 +39,7 @@ Install the shared framebuffer library and this project:
 ./script/install.sh
 ```
 
-Framebuffer pixel encoding: `vendor/framebuffer` (`framebuffer` in `src/framebuffer/`, distribution `linux-framebuffer`). Image load and display: `vendor/image` (`fbk` in `src/fbk/`). Raspberry Pi `/dev/fb*`: `vendor/framebuffer` (`framebuffer.adapter`, vendored `framebuffer.external.raspberry_pi.libpyfb`).
+Framebuffer pixel encoding: `vendor/framebuffer` (`framebuffer` in `src/framebuffer/`, distribution `linux-framebuffer`). Image load and display: `vendor/fbkit` (`fbk` in `src/fbk/`). Raspberry Pi `/dev/fb*`: `vendor/framebuffer` (`framebuffer.adapter`, vendored `framebuffer.external.raspberry_pi.libpyfb`).
 
 # Features
 

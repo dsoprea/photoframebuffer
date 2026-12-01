@@ -12,7 +12,7 @@ dependencies = [
     "Pillow>=10.0",
     "numpy>=1.24",
     "linux-framebuffer @ file:vendor/framebuffer",
-    "loadframebuffer @ file:vendor/image",
+    "loadframebuffer @ file:vendor/fbkit",
 ]
 
 [project.urls]

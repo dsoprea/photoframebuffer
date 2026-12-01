@@ -25,7 +25,7 @@ done
 cd "${ROOT}/vendor/framebuffer"
 python -m pip install -e "."
 
-cd "${ROOT}/vendor/image"
+cd "${ROOT}/vendor/fbkit"
 python -m pip install -e "."
 
 cd "${ROOT}"
