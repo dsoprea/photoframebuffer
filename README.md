@@ -61,7 +61,7 @@ Framebuffer pixel encoding: `vendor/framebuffer` (`framebuffer` in `src/framebuf
 - Images advance automatically after `--time` seconds (default: 300)
 - Press left/right arrow keys to move to the previous or next image
 - Press Escape to clear the screen and exit
-- The console text cursor is hidden while the slideshow runs and restored on exit
+- Disables VT screen blanking and hides the console text cursor while the slideshow runs (restored on exit); redraws periodically so the console does not blank the framebuffer on the same VT (redirect stderr for status logs, e.g. `2>~/pfb.log`)
 - Plays in a loop; with `--random`, the list is reshuffled at the start of each loop
 
 ## Automatically Starting At Boot

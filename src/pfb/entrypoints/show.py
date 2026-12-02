@@ -2,8 +2,7 @@
 
 import argparse
 
-import framebuffer.fb
-import framebuffer.linux_backend
+import fbk.framebuffer.kiosk
 import fbk.image.helper
 
 
@@ -18,8 +17,5 @@ def main() -> None:
 
     args = parser.parse_args()
 
-    # Open the framebuffer and display the image.
-    backend = \
-        framebuffer.linux_backend.LinuxFramebufferBackend(args.device)
-    fb = framebuffer.fb.Framebuffer(backend)
-    fbk.image.helper.display_image(fb, args.image)
+    with fbk.framebuffer.kiosk.framebuffer_kiosk(args.device) as fb:
+        fbk.image.helper.display_image(fb, args.image)

@@ -13,16 +13,14 @@ import time
 import tty
 
 import framebuffer.fb
-import framebuffer.linux_backend
+import fbk.console.keepalive
+import fbk.console.stderr
+import fbk.framebuffer.kiosk
 import fbk.image.helper
 
 # Escape sequences produced by the left and right arrow keys (ANSI VT100).
 _KEY_LEFT = b"\x1b[D"
 _KEY_RIGHT = b"\x1b[C"
-
-# DECTCEM: hide / show the hardware text cursor on VT-style consoles (linux framebuffer tty).
-_CURSOR_HIDE = b"\x1b[?25l"
-_CURSOR_SHOW = b"\x1b[?25h"
 
 
 def _collect_files(source: str, filter_pattern: str | None, root: str | None) -> list[str]:
@@ -46,27 +44,6 @@ def _collect_files(source: str, filter_pattern: str | None, root: str | None) ->
         files = [f for f in files if fnmatch.fnmatch(pathlib.Path(f).name, filter_pattern)]
 
     return files
-
-
-def _choose_cursor_tty_fd() -> int | None:
-    # Use stdout first, then stderr, when either is a tty (same console as the blinking cursor).
-    for stream in (sys.stdout, sys.stderr):
-        try:
-            fd = stream.fileno()
-        except (ValueError, OSError):
-            continue
-        if os.isatty(fd):
-            return fd
-    return None
-
-
-def _tty_cursor_set_visible(fd: int, visible: bool) -> None:
-    # Apply DECTCEM via raw write; ignore errors on pipes or consoles that ignore the sequence.
-    seq = _CURSOR_SHOW if visible else _CURSOR_HIDE
-    try:
-        os.write(fd, seq)
-    except OSError:
-        pass
 
 
 def _read_key(timeout: float) -> str | None:
@@ -163,6 +140,22 @@ def _wait_for_key(timeout: float) -> str | None:
         termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old_term)
 
 
+def _wait_for_navigation_or_timeout(
+        fb: framebuffer.fb.Framebuffer,
+        image_path: str,
+        timeout: float) -> str | None:
+    """Wait for arrow/Escape or slide timeout, redrawing periodically on the console VT."""
+
+    def redraw() -> None:
+        fbk.image.helper.display_image(fb, image_path, slideshow_gutter=True)
+
+    return fbk.console.keepalive.wait_with_keepalive(
+        fb,
+        redraw,
+        _wait_for_key,
+        timeout)
+
+
 def main() -> None:
     # Define CLI arguments.
     parser = argparse.ArgumentParser(
@@ -216,28 +209,17 @@ def main() -> None:
     # Resolve the list of files to display, applying filter and root as needed.
     files = _collect_files(args.source, args.filter_pattern, args.root)
     if not files:
-        print("pfb_slideshow: no files found", file=sys.stderr)
+        fbk.console.stderr.write_line_safe("pfb_slideshow: no files found")
         sys.exit(1)
 
     filename_mappings = None
     if args.mappings_filepath is not None:
         filename_mappings = _load_filename_mappings(args.mappings_filepath)
 
-    cursor_tty_fd = _choose_cursor_tty_fd()
-
-    try:
-        # Hide the console cursor so it does not blink over the framebuffer image.
-        if cursor_tty_fd is not None:
-            _tty_cursor_set_visible(cursor_tty_fd, visible=False)
-
+    with fbk.framebuffer.kiosk.framebuffer_kiosk(args.device) as fb:
         # Shuffle the file list when random order is requested.
         if args.random:
             random.shuffle(files)
-
-        # Open the framebuffer device once for the duration of the slideshow.
-        backend = \
-            framebuffer.linux_backend.LinuxFramebufferBackend(args.device)
-        fb = framebuffer.fb.Framebuffer(backend)
 
         # Iterate by index so left/right keys can move backwards and forwards.
         index = 0
@@ -249,11 +231,12 @@ def main() -> None:
                 index = 0
 
             path = files[index]
-            print(f"displaying: {path}")
+            fbk.console.stderr.write_line_safe("displaying: {0}".format(path))
             try:
                 fbk.image.helper.display_image(fb, path, slideshow_gutter=True)
             except Exception as exc:
-                print(f"pfb_slideshow: skipping {path}: {exc}", file=sys.stderr)
+                fbk.console.stderr.write_line_safe(
+                    "pfb_slideshow: skipping {0}: {1}".format(path, exc))
                 index += 1
                 continue
 
@@ -264,7 +247,7 @@ def main() -> None:
                     filename_mappings)
 
             # Wait for a navigation key or the display timeout.
-            key = _wait_for_key(args.time)
+            key = _wait_for_navigation_or_timeout(fb, path, args.time)
 
             # Left moves to the previous image; right or timeout advances to the next.
             if key == "left":
@@ -274,7 +257,3 @@ def main() -> None:
                 sys.exit(0)
             elif key == "right" or key is None:
                 index += 1
-    finally:
-        # Always restore the cursor after slideshow ends or aborts.
-        if cursor_tty_fd is not None:
-            _tty_cursor_set_visible(cursor_tty_fd, visible=True)
